@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connecticut Legislative Tracker</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --accent: #3d8bfd;
+      --accent2: #4ade80;
+      --border: #2d3a4f;
+      --recent: #1e3a2f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      line-height: 1.5;
+    }
+    header {
+      padding: 1.5rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: #121a26;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem; }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      padding: 1rem 2rem 0;
+    }
+    .tab {
+      padding: 0.6rem 1.2rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tab.active {
+      background: var(--bg);
+      color: var(--text);
+      border-bottom: 1px solid var(--bg);
+      font-weight: 600;
+    }
+    main { padding: 1.5rem 2rem 3rem; }
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select, button {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    input { min-width: 220px; }
+    button { cursor: pointer; background: #1e3a5f; }
+    button:hover { background: #254a75; }
+    .bill-list { display: grid; gap: 0.75rem; }
+    .bill-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .bill-card.recent { border-left: 4px solid var(--accent2); background: var(--recent); }
+    .bill-card:hover { border-color: var(--accent); }
+    .bill-number { font-weight: 700; color: var(--accent); }
+    .bill-title { margin: 0.25rem 0; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .status-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      background: #1e3a5f;
+      color: #93c5fd;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 3rem;
+    }
+    .detail {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-top: 1rem;
+    }
+    .detail h2 { margin-top: 0; }
+    .back { color: var(--accent); cursor: pointer; margin-bottom: 1rem; display: inline-block; }
+    pre { white-space: pre-wrap; background: #0d1117; padding: 1rem; border-radius: 6px; font-size: 0.9rem; }
+    .updated { font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem; }
+    .timeline { border-left: 2px solid var(--border); margin: 1rem 0 1rem 0.5rem; padding-left: 1rem; }
+    .timeline-item { margin-bottom: 0.75rem; }
+    .timeline-date { color: var(--muted); font-size: 0.8rem; }
+    .expand-toggle {
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 0.85rem;
+      user-select: none;
+      margin: 0.25rem 0;
+    }
+    .expand-toggle:hover { text-decoration: underline; }
+    .full-text {
+      display: none;
+      background: #0d1117;
+      padding: 1rem;
+      border-radius: 6px;
+      margin-top: 0.5rem;
+      white-space: pre-wrap;
+      font-size: 0.85rem;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .full-text.open { display: block; }
+    .text-preview {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 0.25rem 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Connecticut Legislative Tracker</h1>
+    <div class="subtitle">Bills from the Connecticut General Assembly · Data from official sources via LegiScan / Open States</div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-year="2026">2026 Session</div>
+    <div class="tab" data-year="2027">2027 Session</div>
+  </div>
+
+  <main>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search number, title, sponsor…">
+      <select id="chamberFilter">
+        <option value="">All chambers</option>
+        <option value="H">House</option>
+        <option value="S">Senate</option>
+        <option value="G">Governor</option>
+      </select>
+      <select id="sponsorFilter">
+        <option value="">All sponsors</option>
+      </select>
+      <select id="statusFilter">
+        <option value="">All statuses</option>
+      </select>
+      <button id="exportCsv">Export CSV</button>
+    </div>
+    <div id="content"></div>
+  </main>
+
+  <script>
+    const state = {
+      year: "2026",
+      data: { 2026: null, 2027: null },
+      view: "list",
+      selected: null,
+    };
+
+    async function loadYear(year) {
+      if (state.data[year]) return state.data[year];
+      try {
+        const res = await fetch(`data/${year}.json`);
+        state.data[year] = await res.json();
+      } catch (e) {
+        state.data[year] = { bills: [], last_updated: null, note: "Data not yet available." };
+      }
+      return state.data[year];
+    }
+
+    function isRecent(bill) {
+      const dateStr = bill.status_date || bill.introduced;
+      if (!dateStr) return false;
+      const d = new Date(dateStr);
+      if (isNaN(d)) return false;
+      const days = (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24);
+      return days <= 14;
+    }
+
+    function uniqueSponsors(bills) {
+      const set = new Set();
+      bills.forEach(b => (b.sponsors || []).forEach(s => { if (s.name) set.add(s.name); }));
+      return Array.from(set).sort();
+    }
+
+    function uniqueStatuses(bills) {
+      const set = new Set(bills.map(b => b.status).filter(Boolean));
+      return Array.from(set).sort();
+    }
+
+    function getFilteredBills() {
+      const data = state.data[state.year] || { bills: [] };
+      const q = document.getElementById("search").value.toLowerCase();
+      const chamber = document.getElementById("chamberFilter").value;
+      const sponsor = document.getElementById("sponsorFilter").value;
+      const status = document.getElementById("statusFilter").value;
+
+      let bills = data.bills || [];
+      if (q) {
+        bills = bills.filter(b =>
+          (b.number || "").toLowerCase().includes(q) ||
+          (b.title || "").toLowerCase().includes(q) ||
+          (b.sponsors || []).some(s => (s.name || "").toLowerCase().includes(q))
+        );
+      }
+      if (chamber) bills = bills.filter(b => (b.chamber || "").toUpperCase().startsWith(chamber));
+      if (sponsor) bills = bills.filter(b => (b.sponsors || []).some(s => s.name === sponsor));
+      if (status) bills = bills.filter(b => b.status === status);
+      return bills;
+    }
+
+    function renderList() {
+      const data = state.data[state.year] || { bills: [] };
+      const bills = getFilteredBills();
+      const container = document.getElementById("content");
+
+      if (!bills.length) {
+        container.innerHTML = `<div class="empty">
+          ${data.note || "No bills found for this session."}<br>
+          <span class="updated">Last updated: ${data.last_updated || "never"}</span>
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="updated">Last updated: ${data.last_updated || "never"} · ${bills.length} bills</div>
+        <div class="bill-list">
+          ${bills.map(b => `
+            <div class="bill-card ${isRecent(b) ? "recent" : ""}" data-id="${b.id}">
+              <span class="bill-number">${b.number || "—"}</span>
+              <span class="status-badge">${b.status || "—"}</span>
+              ${isRecent(b) ? '<span class="status-badge" style="background:#14532d;color:#86efac">Recent</span>' : ""}
+              <div class="bill-title">${b.title || "Untitled"}</div>
+              <div class="meta">
+                ${(b.sponsors || []).slice(0, 3).map(s => s.name).join(", ") || "No sponsors listed"}
+                ${b.introduced ? " · Introduced " + b.introduced : ""}
+                ${b.chamber ? " · " + b.chamber : ""}
+              </div>
+            </div>
+          `).join("")}
+        </div>`;
+
+      container.querySelectorAll(".bill-card").forEach(el => {
+        el.addEventListener("click", () => {
+          state.selected = bills.find(b => String(b.id) === el.dataset.id);
+          state.view = "detail";
+          render();
+        });
+      });
+    }
+
+    function renderDetail() {
+      const b = state.selected;
+      if (!b) return renderList();
+      const container = document.getElementById("content");
+      const history = b.history || [];
+      const texts = b.texts || [];
+      const amendments = b.amendments || [];
+
+      const billTextHtml = texts.length
+        ? texts.map((t, i) => {
+            const body = t.doc || t.text || t.body || "(Full text not stored — see official link)";
+            const preview = body.slice(0, 180).replace(/\s+/g, " ") + (body.length > 180 ? "…" : "");
+            return `
+              <div style="margin:0.75rem 0;">
+                <strong>${t.type || t.doc_type || "Version"} ${t.date || ""}</strong>
+                <div class="text-preview">${preview}</div>
+                <div class="expand-toggle" data-target="billtext-${i}">Show full text ▾</div>
+                <div class="full-text" id="billtext-${i}">${body}</div>
+              </div>`;
+          }).join("")
+        : "<p class='meta'>No bill text available yet.</p>";
+
+      const amendmentsHtml = amendments.length
+        ? amendments.map((a, i) => {
+            const body = a.doc || a.text || a.body || a.description || "(Amendment text not stored)";
+            const preview = body.slice(0, 140).replace(/\s+/g, " ") + (body.length > 140 ? "…" : "");
+            return `
+              <div style="margin:0.75rem 0; padding:0.5rem; background:#0d1117; border-radius:4px;">
+                <strong>${a.title || a.description || "Amendment"}</strong>
+                <div class="meta">${a.adopted ? "Adopted" : "Not adopted"} · ${a.chamber || ""} · ${a.date || ""}</div>
+                <div class="text-preview">${preview}</div>
+                <div class="expand-toggle" data-target="amend-${i}">Show full amendment text ▾</div>
+                <div class="full-text" id="amend-${i}">${body}</div>
+              </div>`;
+          }).join("")
+        : "<p class='meta'>None</p>";
+
+      container.innerHTML = `
+        <div class="back" id="back">← Back to list</div>
+        <div class="detail">
+          <h2>${b.number || "—"}: ${b.title || "Untitled"}</h2>
+          <p class="meta">Status: <strong>${b.status || "—"}</strong>
+            ${b.status_date ? " · " + b.status_date : ""}
+            ${b.chamber ? " · Chamber: " + b.chamber : ""}</p>
+          ${b.state_link ? `<p><a href="${b.state_link}" target="_blank" style="color:var(--accent)">Official CGA page</a></p>` : ""}
+          <h3>AI Summary</h3>
+          <pre>${b.ai_summary || "Summary not yet generated."}</pre>
+          <h3>Sponsors</h3>
+          <p>${(b.sponsors || []).map(s => s.name).join(", ") || "None listed"}</p>
+          <h3>Full Bill Text</h3>
+          ${billTextHtml}
+          <h3>Action History</h3>
+          <div class="timeline">
+            ${history.map(h => `
+              <div class="timeline-item">
+                <div class="timeline-date">${h.date || h.action_date || ""}</div>
+                <div>${h.action || h.description || JSON.stringify(h)}</div>
+              </div>
+            `).join("") || "<p class='meta'>None recorded</p>"}
+          </div>
+          <h3>Amendments (${amendments.length})</h3>
+          ${amendmentsHtml}
+          <h3>Votes (${(b.votes || []).length})</h3>
+          ${(b.votes || []).map(v => `
+            <div style="margin:0.5rem 0;">
+              <strong>${v.desc || v.date || "Vote"}</strong>
+              <div class="meta">${v.yea || 0} yea · ${v.nay || 0} nay · ${v.chamber || ""}</div>
+            </div>
+          `).join("") || "<p class='meta'>None recorded</p>"}
+        </div>`;
+
+      document.getElementById("back").onclick = () => {
+        state.view = "list";
+        render();
+      };
+
+      container.querySelectorAll(".expand-toggle").forEach(el => {
+        el.addEventListener("click", () => {
+          const target = document.getElementById(el.dataset.target);
+          if (!target) return;
+          const open = target.classList.toggle("open");
+          el.textContent = open ? "Hide full text ▴" : (el.dataset.target.startsWith("amend") ? "Show full amendment text ▾" : "Show full text ▾");
+        });
+      });
+    }
+
+    function exportCsv() {
+      const bills = getFilteredBills();
+      if (!bills.length) return alert("No bills to export");
+      const headers = ["number", "title", "status", "status_date", "chamber", "introduced", "sponsors", "ai_summary"];
+      const rows = bills.map(b => [
+        b.number || "",
+        `"${(b.title || "").replace(/"/g, '""')}"`,
+        b.status || "",
+        b.status_date || "",
+        b.chamber || "",
+        b.introduced || "",
+        `"${(b.sponsors || []).map(s => s.name).join("; ")}"`,
+        `"${(b.ai_summary || "").replace(/"/g, '""').replace(/\n/g, " ")}"`,
+      ]);
+      const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ct-bills-${state.year}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function render() {
+      if (state.view === "detail") renderDetail();
+      else renderList();
+    }
+
+    async function switchYear(year) {
+      state.year = year;
+      state.view = "list";
+      state.selected = null;
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.year === year));
+      await loadYear(year);
+      const bills = state.data[year].bills || [];
+
+      const statuses = uniqueStatuses(bills);
+      document.getElementById("statusFilter").innerHTML =
+        '<option value="">All statuses</option>' + statuses.map(s => `<option value="${s}">${s}</option>`).join("");
+
+      const sponsors = uniqueSponsors(bills);
+      document.getElementById("sponsorFilter").innerHTML =
+        '<option value="">All sponsors</option>' + sponsors.map(s => `<option value="${s}">${s}</option>`).join("");
+
+      render();
+    }
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => switchYear(tab.dataset.year));
+    });
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("chamberFilter").addEventListener("change", render);
+    document.getElementById("sponsorFilter").addEventListener("change", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+    document.getElementById("exportCsv").addEventListener("click", exportCsv);
+
+    switchYear("2026");
+  </script>
+</body>
+</html>
