@@ -30,9 +30,13 @@ def generate_summary(bill: dict) -> str:
     prompt = f"""Summarize this Connecticut bill in clear plain language for a general audience.
 
 Bill: {bill.get('number')} - {bill.get('title')}
-Status: {bill.get('status')}
+Current status: {bill.get('status')}
+Status date: {bill.get('status_date')}
 Introduced: {bill.get('introduced')}
 Sponsors: {sponsors or 'Unknown'}
+
+Full action history (most recent last):
+{json.dumps(bill.get('history', [])[-8:], indent=2) if bill.get('history') else 'None'}
 
 Amendments ({len(amendments)}):
 {json.dumps(amendments[:5], indent=2) if amendments else 'None'}
@@ -42,8 +46,9 @@ Recent votes:
 
 Write:
 1. A concise overall summary of what the bill does.
-2. Call out each amendment by introducer and whether it was adopted or rejected.
-3. Note the overall status and any key votes.
+2. Explicitly state the final/current status (including if it was signed into law, vetoed, or failed).
+3. Call out each amendment by introducer and whether it was adopted or rejected.
+4. Note key votes if available.
 Keep it factual and neutral. Under 400 words."""
 
     try:
