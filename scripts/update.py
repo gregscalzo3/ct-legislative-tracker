@@ -72,14 +72,36 @@ def fetch_legiscan_session(year: int) -> list:
     return bills
 
 
-def fetch_legiscan_bill(bill_id: int) -> dict:
-    if not LEGISCAN_API_KEY:
-        return {}
+def fetch_legiscan_bill_text(doc_id: int) -> str:
+    """Fetch full text body for a document via LegiScan getBillText."""
+    if not LEGISCAN_API_KEY or not doc_id:
+        return ""
     url = "https://api.legiscan.com/"
-    params = {"key": LEGISCAN_API_KEY, "op": "getBill", "id": bill_id}
-    r = requests.get(url, params=params, timeout=30)
-    r.raise_for_status()
-    return r.json().get("bill", {})
+    params = {"key": LEGISCAN_API_KEY, "op": "getBillText", "id": doc_id}
+    try:
+        r = requests.get(url, params=params, timeout=30)
+        r.raise_for_status()
+        text_data = r.json().get("text", {})
+        # Prefer plain text; fall back to other fields
+        return text_data.get("doc") or text_data.get("text") or ""
+    except Exception as e:
+        print(f"  Text fetch failed for doc {doc_id}: {e}")
+        return ""
+
+
+def enrich_texts(texts: list) -> list:
+    """Attach full text body to each text/amendment entry that has a doc_id."""
+    enriched = []
+    for t in texts or []:
+        doc_id = t.get("doc_id") or t.get("text_id")
+        if doc_id and not t.get("doc") and not t.get("text"):
+            body = fetch_legiscan_bill_text(doc_id)
+            if body:
+                t = dict(t)
+                t["doc"] = body
+            time.sleep(0.2)
+        enriched.append(t)
+    return enriched
 
 
 def fetch_openstates_session(year: int) -> list:
@@ -110,6 +132,10 @@ def fetch_openstates_session(year: int) -> list:
 
 
 def normalize_legiscan(raw: dict) -> dict:
+    texts = enrich_texts(raw.get("texts", []))
+    amendments = enrich_texts(raw.get("amendments", []))
+    # Prefer state_link; fall back to constructing a CGA-style link if possible
+    state_link = raw.get("state_link") or raw.get("url")
     return {
         "id": raw.get("bill_id"),
         "number": raw.get("bill_number") or raw.get("number"),
@@ -122,10 +148,10 @@ def normalize_legiscan(raw: dict) -> dict:
         "sponsors": raw.get("sponsors", []),
         "history": raw.get("history", []),
         "votes": raw.get("votes", []),
-        "amendments": raw.get("amendments", []),
-        "texts": raw.get("texts", []),
+        "amendments": amendments,
+        "texts": texts,
         "url": raw.get("url"),
-        "state_link": raw.get("state_link"),
+        "state_link": state_link,
         "change_hash": raw.get("change_hash"),
         "source": "legiscan",
         "ai_summary": raw.get("ai_summary"),
